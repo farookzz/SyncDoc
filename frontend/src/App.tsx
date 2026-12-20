@@ -1,10 +1,19 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import AppLayout from "./components/AppLayout";
+import DocumentBrowser from "./pages/DocumentBrowser";
+import EditorPlaceholder from "./pages/EditorPlaceholder";
+
 function App() {
   return (
-    <main className="welcome">
-      <h1>SyncDoc</h1>
-      <p>Collaborative document editor</p>
-      <span className="welcome-note">Frontend setup is ready</span>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/documents" element={<DocumentBrowser />} />
+          <Route path="/documents/:id" element={<EditorPlaceholder />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/documents" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
