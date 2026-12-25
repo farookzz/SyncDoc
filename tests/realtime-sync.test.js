@@ -5,7 +5,7 @@ const Y = require("yjs");
 const { io: createClient } = require("socket.io-client");
 const { createSocketServer } = require("../src/realtime/socket-server");
 
-test("should synchronize bidirectional Yjs updates between two Socket.io clients", async () => {
+test("should synchronize bidirectional and concurrent Yjs updates between two Socket.io clients", async () => {
     const { httpServer, io } = createSocketServer();
 
     await new Promise((resolve) => httpServer.listen(0, resolve));
@@ -31,7 +31,7 @@ test("should synchronize bidirectional Yjs updates between two Socket.io clients
             })
         ]);
 
-        // Receive server updates.
+    
         client1.on("document-sync", ({ update }) => {
            Y.applyUpdate(doc1, new Uint8Array(update), client1);
         });
@@ -48,7 +48,7 @@ test("should synchronize bidirectional Yjs updates between two Socket.io clients
           Y.applyUpdate(doc2, new Uint8Array(update), client2);
         });
 
-        // Forward local changes to the server.
+        
         const forwardUpdates = (client, doc) => {
             doc.on("update", (update, origin) => {
                 if (origin !== client && client.connected) {
@@ -74,10 +74,10 @@ test("should synchronize bidirectional Yjs updates between two Socket.io clients
         await joinDocument(client1);
         await joinDocument(client2);
 
-        // Make an edit in client 1.
+        
         doc1.getText("content").insert(0, "Hello SyncDoc");
 
-        // Wait until client 2 receives the edit.
+        
         await new Promise((resolve, reject) => {
             const timeout = setTimeout(() => {
                 reject(new Error("Client 2 did not receive the update"));
@@ -96,13 +96,13 @@ test("should synchronize bidirectional Yjs updates between two Socket.io clients
 
         assert.equal(doc1.getText("content").toString(), "Hello SyncDoc");
         assert.equal(doc2.getText("content").toString(), "Hello SyncDoc");
-                // Make an edit in client 2.
+                
         doc2.getText("content").insert(
             doc2.getText("content").length,
             " from Client 2"
         );
 
-        // Wait until client 1 receives the edit.
+        
         await new Promise((resolve, reject) => {
             const timeout = setTimeout(() => {
                 reject(new Error("Client 1 did not receive the update"));
@@ -131,6 +131,49 @@ test("should synchronize bidirectional Yjs updates between two Socket.io clients
             doc2.getText("content").toString(),
             "Hello SyncDoc from Client 2"
         );
+        
+        const waitForConvergence = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+                reject(new Error("Concurrent edits did not converge"));
+            }, 3000);
+
+            const check = () => {
+                const text1 = doc1.getText("content").toString();
+                const text2 = doc2.getText("content").toString();
+
+                if (
+                    text1 === text2 &&
+                    text1.includes(" Edit by Client 1") &&
+                    text1.includes(" Edit by Client 2")
+                ) {
+                    clearTimeout(timeout);
+                    resolve();
+                }
+            };
+
+            doc1.on("update", check);
+            doc2.on("update", check);
+        });
+
+        
+        doc1.getText("content").insert(
+            doc1.getText("content").length,
+            " Edit by Client 1"
+        );
+
+        doc2.getText("content").insert(
+            doc2.getText("content").length,
+            " Edit by Client 2"
+        );
+
+        await waitForConvergence;
+
+        const finalText1 = doc1.getText("content").toString();
+        const finalText2 = doc2.getText("content").toString();
+
+        assert.equal(finalText1, finalText2);
+        assert.ok(finalText1.includes("Edit by Client 1"));
+        assert.ok(finalText1.includes("Edit by Client 2"));
     } finally {
         client1.close();
         client2.close();
