@@ -7,6 +7,7 @@ app.use(express.json());
 
 // Import document routes
 const documentRoutes = require("./routes/documentRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 // Basic health-check route
 app.get("/api/health", (req, res) => {
@@ -17,6 +18,7 @@ app.get("/api/health", (req, res) => {
 });
 
 // Document API routes
+app.use("/api/auth", authRoutes);
 app.use("/api/documents", documentRoutes);
 
 module.exports = app;
