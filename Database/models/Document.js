@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const { documentAstSchema } = require("./AST");
 const validateAST = require("../validators/astValidator");
@@ -30,6 +31,14 @@ const documentSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
+    toJSON: {
+      virtuals: true,
+      transform: function (doc, ret) {
+        ret.id = ret._id.toString();
+        delete ret._id;
+        return ret;
+      },
+    },
   }
 );
 
