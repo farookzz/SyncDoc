@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import DocumentBrowser from "./pages/DocumentBrowser";
-import EditorPlaceholder from "./pages/EditorPlaceholder";
+import DocumentPage from "./pages/DocumentPage";
 
 function App() {
   return (
@@ -9,7 +9,7 @@ function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/documents" element={<DocumentBrowser />} />
-          <Route path="/documents/:id" element={<EditorPlaceholder />} />
+          <Route path="/documents/:id" element={<DocumentPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/documents" replace />} />
       </Routes>
