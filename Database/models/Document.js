@@ -7,9 +7,12 @@ const documentSchema = new mongoose.Schema(
   {
     title: {
       type: String,
-      required: true,
+      required: [true, "Document title is required"],
       trim: true,
+      minlength: [1, "Document title cannot be empty"],
+      maxlength: [100, "Document title cannot exceed 100 characters"],
     },
+
     content: {
       type: documentAstSchema,
       required: true,
@@ -22,6 +25,7 @@ const documentSchema = new mongoose.Schema(
         },
       },
     },
+
     ownerId: {
       type: String,
       required: true,
