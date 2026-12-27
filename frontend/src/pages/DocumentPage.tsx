@@ -1,6 +1,6 @@
 import { Link, useOutletContext, useParams } from "react-router-dom";
-import BlockRenderer from "../components/blocks/BlockRenderer";
-import { getSampleDocument } from "../data/sampleDocuments";
+import BlockEditor from "../components/editor/BlockEditor";
+import { loadContent } from "../editor/documentStore";
 import type { DocsOutletContext } from "../data/documents";
 import "./DocumentPage.css";
 
@@ -22,8 +22,6 @@ export default function DocumentPage() {
     );
   }
 
-  const ast = getSampleDocument(doc.id);
-
   return (
     <main className="page-wrap">
       <Link to="/documents" className="back">
@@ -31,15 +29,13 @@ export default function DocumentPage() {
       </Link>
       <span className="crumb">{doc.title}</span>
       <p className="page-note">
-        Read-only.
+        Edit.
       </p>
-      <article className="paper">
-        {ast.children.length === 0 ? (
-          <p className="paper-empty">This document is empty.</p>
-        ) : (
-          <BlockRenderer nodes={ast.children} />
-        )}
-      </article>
+      <BlockEditor
+        key={doc.id}
+        documentId={doc.id}
+        initial={loadContent(doc.id)}
+      />
     </main>
   );
 }
