@@ -1,15 +1,11 @@
+
 const Document = require("../../../Database/models/Document");
 
-// ==========================================
-// CREATE A NEW DOCUMENT
-// POST /api/documents
-// ==========================================
 const createDocument = async (req, res) => {
   try {
-    const { title, content } = req.body;
+    const { title, content } = req.body || {};
     const ownerId = req.user?.id;
 
-    // Check authentication
     if (!ownerId) {
       return res.status(401).json({
         status: "error",
@@ -17,7 +13,6 @@ const createDocument = async (req, res) => {
       });
     }
 
-    // Validate title
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         status: "error",
@@ -32,15 +27,13 @@ const createDocument = async (req, res) => {
       });
     }
 
-    // Validate content
-    if (!content) {
+    if (!content || typeof content !== "object" || Array.isArray(content)) {
       return res.status(400).json({
         status: "error",
-        message: "Document content is required",
+        message: "Valid document content is required",
       });
     }
 
-    // Save document in MongoDB
     const document = await Document.create({
       title: title.trim(),
       content,
@@ -59,7 +52,7 @@ const createDocument = async (req, res) => {
       },
     });
   } catch (error) {
-    if (error.name === "ValidationError") {
+    if (error.name === "ValidationError" || error.name === "CastError") {
       return res.status(400).json({
         status: "error",
         message: error.message,
@@ -75,16 +68,10 @@ const createDocument = async (req, res) => {
   }
 };
 
-// ==========================================
-// GET ONE DOCUMENT BY ID
-// GET /api/documents/:id
-// ==========================================
-const getDocument = async (req, res) => {
+const getDocuments = async (req, res) => {
   try {
-    const { id } = req.params;
     const ownerId = req.user?.id;
 
-    // Check authentication
     if (!ownerId) {
       return res.status(401).json({
         status: "error",
@@ -92,7 +79,43 @@ const getDocument = async (req, res) => {
       });
     }
 
-    // Validate MongoDB document ID
+    const documents = await Document.find({ ownerId }).sort({ updatedAt: -1 });
+
+    return res.status(200).json({
+      status: "success",
+      message: "Documents retrieved successfully",
+      data: documents.map((document) => {
+        const documentData = document.toObject();
+        const { _id, ...data } = documentData;
+
+        return {
+          id: _id.toString(),
+          ...data,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error("Get documents error:", error.message);
+
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+};
+
+const getDocument = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Authentication required",
+      });
+    }
+
     if (!/^[0-9a-fA-F]{24}$/.test(id)) {
       return res.status(400).json({
         status: "error",
@@ -100,11 +123,7 @@ const getDocument = async (req, res) => {
       });
     }
 
-    // Find only the authenticated user's document
-    const document = await Document.findOne({
-      _id: id,
-      ownerId,
-    });
+    const document = await Document.findOne({ _id: id, ownerId });
 
     if (!document) {
       return res.status(404).json({
@@ -134,15 +153,12 @@ const getDocument = async (req, res) => {
   }
 };
 
-// ==========================================
-// GET ALL DOCUMENTS OF LOGGED-IN USER
-// GET /api/documents
-// ==========================================
-const getDocuments = async (req, res) => {
+const updateDocument = async (req, res) => {
   try {
+    const { id } = req.params;
+    const { title, content } = req.body || {};
     const ownerId = req.user?.id;
 
-    // Check authentication
     if (!ownerId) {
       return res.status(401).json({
         status: "error",
@@ -150,25 +166,85 @@ const getDocuments = async (req, res) => {
       });
     }
 
-    // Retrieve user's documents, newest updated first
-    const documents = await Document.find({ ownerId })
-      .sort({ updatedAt: -1 });
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid document ID",
+      });
+    }
+
+    if (title === undefined && content === undefined) {
+      return res.status(400).json({
+        status: "error",
+        message: "Provide a title or content to update",
+      });
+    }
+
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim()) {
+        return res.status(400).json({
+          status: "error",
+          message: "Document title cannot be empty",
+        });
+      }
+
+      if (title.trim().length > 100) {
+        return res.status(400).json({
+          status: "error",
+          message: "Document title cannot exceed 100 characters",
+        });
+      }
+    }
+
+    if (
+      content !== undefined &&
+      (!content || typeof content !== "object" || Array.isArray(content))
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Valid document content is required",
+      });
+    }
+
+    const document = await Document.findOne({ _id: id, ownerId });
+
+    if (!document) {
+      return res.status(404).json({
+        status: "error",
+        message: "Document not found",
+      });
+    }
+
+    if (title !== undefined) {
+      document.title = title.trim();
+    }
+
+    if (content !== undefined) {
+      document.content = content;
+    }
+
+    await document.save();
+
+    const updatedDocument = document.toObject();
+    const { _id, ...documentData } = updatedDocument;
 
     return res.status(200).json({
       status: "success",
-      message: "Documents retrieved successfully",
-      data: documents.map((document) => {
-        const documentData = document.toObject();
-        const { _id, ...data } = documentData;
-
-        return {
-          id: _id.toString(),
-          ...data,
-        };
-      }),
+      message: "Document updated successfully",
+      data: {
+        id: _id.toString(),
+        ...documentData,
+      },
     });
   } catch (error) {
-    console.error("Get documents error:", error.message);
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({
+        status: "error",
+        message: error.message,
+      });
+    }
+
+    console.error("Update document error:", error.message);
 
     return res.status(500).json({
       status: "error",
@@ -177,11 +253,9 @@ const getDocuments = async (req, res) => {
   }
 };
 
-// ==========================================
-// EXPORT CONTROLLERS
-// ==========================================
 module.exports = {
   createDocument,
-  getDocument,
   getDocuments,
+  getDocument,
+  updateDocument,
 };

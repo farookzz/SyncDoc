@@ -1,25 +1,25 @@
+
 const express = require("express");
 const cors = require("cors");
 
 const app = express();
 
-// Allow requests from the SyncDoc frontend
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: [
+      "http://localhost:5173",
+      "https://stowaway-grout-thinness.ngrok-free.dev",
+    ],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
-// Middleware to read JSON data
 app.use(express.json());
 
-// Import routes
 const documentRoutes = require("./routes/documentRoutes");
 const authRoutes = require("./routes/authRoutes");
 
-// Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "success",
@@ -27,7 +27,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/documents", documentRoutes);
 
