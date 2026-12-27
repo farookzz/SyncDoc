@@ -4,22 +4,26 @@ const cors = require("cors");
 
 const app = express();
 
+// CORS configuration
 app.use(
   cors({
     origin: [
       "http://localhost:5173",
       "https://stowaway-grout-thinness.ngrok-free.dev",
     ],
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "ngrok-skip-browser-warning",
+    ],
   })
 );
 
+// Middleware
 app.use(express.json());
 
-const documentRoutes = require("./routes/documentRoutes");
-const authRoutes = require("./routes/authRoutes");
-
+// Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "success",
@@ -27,7 +31,8 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/documents", documentRoutes);
+// API routes
+app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/documents", require("./routes/documentRoutes"));
 
 module.exports = app;
