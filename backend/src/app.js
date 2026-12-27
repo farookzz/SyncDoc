@@ -1,15 +1,25 @@
 const express = require("express");
+const cors = require("cors");
 
 const app = express();
 
-// Middleware to read JSON data from incoming requests
+// Allow requests from the SyncDoc frontend
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+// Middleware to read JSON data
 app.use(express.json());
 
-// Import document routes
+// Import routes
 const documentRoutes = require("./routes/documentRoutes");
 const authRoutes = require("./routes/authRoutes");
 
-// Basic health-check route
+// Health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "success",
@@ -17,7 +27,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Document API routes
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/documents", documentRoutes);
 
