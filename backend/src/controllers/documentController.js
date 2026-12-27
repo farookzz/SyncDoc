@@ -1,10 +1,6 @@
 
 const Document = require("../../../Database/models/Document");
 
-// ==========================================
-// CREATE DOCUMENT
-// POST /api/documents
-// ==========================================
 const createDocument = async (req, res) => {
   try {
     const { title, content } = req.body || {};
@@ -72,10 +68,6 @@ const createDocument = async (req, res) => {
   }
 };
 
-// ==========================================
-// GET ALL DOCUMENTS
-// GET /api/documents
-// ==========================================
 const getDocuments = async (req, res) => {
   try {
     const ownerId = req.user?.id;
@@ -87,8 +79,7 @@ const getDocuments = async (req, res) => {
       });
     }
 
-    const documents = await Document.find({ ownerId })
-      .sort({ updatedAt: -1 });
+    const documents = await Document.find({ ownerId }).sort({ updatedAt: -1 });
 
     return res.status(200).json({
       status: "success",
@@ -113,10 +104,6 @@ const getDocuments = async (req, res) => {
   }
 };
 
-// ==========================================
-// GET ONE DOCUMENT
-// GET /api/documents/:id
-// ==========================================
 const getDocument = async (req, res) => {
   try {
     const { id } = req.params;
@@ -136,10 +123,7 @@ const getDocument = async (req, res) => {
       });
     }
 
-    const document = await Document.findOne({
-      _id: id,
-      ownerId,
-    });
+    const document = await Document.findOne({ _id: id, ownerId });
 
     if (!document) {
       return res.status(404).json({
@@ -169,10 +153,6 @@ const getDocument = async (req, res) => {
   }
 };
 
-// ==========================================
-// UPDATE DOCUMENT
-// PUT /api/documents/:id
-// ==========================================
 const updateDocument = async (req, res) => {
   try {
     const { id } = req.params;
@@ -226,10 +206,7 @@ const updateDocument = async (req, res) => {
       });
     }
 
-    const document = await Document.findOne({
-      _id: id,
-      ownerId,
-    });
+    const document = await Document.findOne({ _id: id, ownerId });
 
     if (!document) {
       return res.status(404).json({
