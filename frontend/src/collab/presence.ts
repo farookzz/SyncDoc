@@ -1,15 +1,5 @@
-import * as Y from "yjs";
-import { LOCAL } from "./yblocks";
+import type { Awareness } from "y-protocols/awareness";
 import type { CollabUser } from "./collabClient";
-
-type Entry = {
-  name: string;
-  color: string;
-  blockId: string | null;
-  start: number;
-  end: number;
-  beat: number;
-};
 
 export type RemotePresence = {
   id: string;
@@ -20,79 +10,37 @@ export type RemotePresence = {
   end: number;
 };
 
-export type SeenMap = Map<string, { beat: number; at: number }>;
+type Cursor = { blockId: string; start: number; end: number } | null;
 
-const STALE_MS = 15000;
-const DROP_MS = 60000;
-
-export const presenceOf = (doc: Y.Doc) => doc.getMap<Entry>("presence");
-
-export function publishPresence(
-  doc: Y.Doc,
+export function publishCursor(
+  awareness: Awareness,
   me: CollabUser,
-  blockId: string | null,
-  start: number,
-  end: number,
-  beat: number
+  cursor: Cursor
 ) {
-  doc.transact(() => {
-    presenceOf(doc).set(me.id, {
-      name: me.name,
-      color: me.color,
-      blockId,
-      start,
-      end,
-      beat,
-    });
-  }, LOCAL);
+  awareness.setLocalState({
+    user: { id: me.id, name: me.name, color: me.color },
+    cursor,
+  });
 }
 
-export function clearPresence(doc: Y.Doc, id: string) {
-  doc.transact(() => {
-    presenceOf(doc).delete(id);
-  }, LOCAL);
-}
-
-export function readPresence(
-  doc: Y.Doc,
-  myId: string,
-  seen: SeenMap
-): RemotePresence[] {
-  const now = Date.now();
+export function readRemote(awareness: Awareness): RemotePresence[] {
   const out: RemotePresence[] = [];
-  const dead: string[] = [];
-  const map = presenceOf(doc);
-
-  map.forEach((e, id) => {
-    if (id === myId) return;
-    let rec = seen.get(id);
-    if (!rec || rec.beat !== e.beat) {
-      rec = { beat: e.beat, at: now };
-      seen.set(id, rec);
-    }
-    const age = now - rec.at;
-    if (age > DROP_MS) {
-      dead.push(id);
-      return;
-    }
-    if (age > STALE_MS || !e.blockId) return;
+  awareness.getStates().forEach((state, clientId) => {
+    if (clientId === awareness.clientID) return;
+    const user = state.user as { name?: unknown; color?: unknown } | undefined;
+    const cursor = state.cursor as
+      | { blockId?: unknown; start?: unknown; end?: unknown }
+      | null
+      | undefined;
+    if (!user || !cursor || typeof cursor.blockId !== "string") return;
     out.push({
-      id,
-      name: e.name,
-      color: e.color,
-      blockId: e.blockId,
-      start: Number(e.start) || 0,
-      end: Number(e.end) || 0,
+      id: String(clientId),
+      name: typeof user.name === "string" ? user.name : "Guest",
+      color: typeof user.color === "string" ? user.color : "#2563eb",
+      blockId: cursor.blockId,
+      start: Number(cursor.start) || 0,
+      end: Number(cursor.end) || 0,
     });
   });
-
-  if (dead.length > 0) {
-    doc.transact(() => {
-      dead.forEach((id) => {
-        map.delete(id);
-        seen.delete(id);
-      });
-    }, LOCAL);
-  }
   return out;
 }

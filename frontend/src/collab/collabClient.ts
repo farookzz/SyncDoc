@@ -1,5 +1,10 @@
 import * as Y from "yjs";
 import { io } from "socket.io-client";
+import {
+  applyAwarenessUpdate,
+  encodeAwarenessUpdate,
+} from "y-protocols/awareness";
+import type { Awareness } from "y-protocols/awareness";
 import { getUserLabel } from "../services/session";
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL as string | undefined;
@@ -11,6 +16,7 @@ export type CollabStatus = "connecting" | "connected" | "disconnected";
 export type CollabUser = { id: string; name: string; color: string };
 
 const REMOTE = "remote";
+const SERVER = "server";
 const COLORS = ["#2563eb", "#16a34a", "#db2777", "#ea580c", "#7c3aed", "#0891b2"];
 
 export function colorFor(key: string): string {
@@ -78,11 +84,11 @@ function parseUsers(raw: unknown): CollabUser[] {
       out.push({ id: u, name: u, color: colorFor(u) });
     } else if (u && typeof u === "object") {
       const r = u as Record<string, unknown>;
-      const id = String(r.id ?? r.userId ?? r.socketId ?? r.name ?? "");
+      const id = String(r.userId ?? r.id ?? r.socketId ?? r.name ?? "");
       if (id) {
         out.push({
           id,
-          name: String(r.name ?? r.id ?? "Guest"),
+          name: String(r.name ?? "Guest"),
           color: colorFor(id),
         });
       }
@@ -98,11 +104,17 @@ type Handlers = {
 };
 
 type UpdatePayload = { documentId?: string; update?: unknown } | null;
+type AwarenessChange = {
+  added: number[];
+  updated: number[];
+  removed: number[];
+};
 
 export function connectCollab(
   documentId: string,
   user: CollabUser,
   doc: Y.Doc,
+  awareness: Awareness,
   handlers: Handlers
 ) {
   const socket = io(SOCKET_URL as string, {
@@ -111,7 +123,7 @@ export function connectCollab(
       : undefined,
   });
 
-  let binary = true;
+  let binary = true; 
   let syncedOnce = false;
 
   const send = (update: Uint8Array) => {
@@ -133,11 +145,53 @@ export function connectCollab(
   };
   doc.on("update", onLocalUpdate);
 
+  
+  const onAwarenessUpdate = (change: AwarenessChange, origin: unknown) => {
+    if (origin === SERVER) return;
+    const changed = change.added.concat(change.updated, change.removed);
+    if (changed.length === 0) return;
+    socket.emit("awareness-update", {
+      documentId,
+      update: encodeAwarenessUpdate(awareness, changed),
+    });
+  };
+  awareness.on("update", onAwarenessUpdate);
+
+  const applyAwareness = (raw: unknown) => {
+    const bytes = decodeUpdate(raw);
+    if (!bytes) return;
+    try {
+      applyAwarenessUpdate(awareness, bytes, SERVER);
+    } catch {
+      
+    }
+  };
+
+  const handleAwarenessPayload = (payload: unknown) => {
+    if (Array.isArray(payload)) {
+      payload.forEach(handleAwarenessPayload);
+      return;
+    }
+    const p = payload as {
+      documentId?: string;
+      update?: unknown;
+      updates?: unknown;
+    } | null;
+    if (!p || typeof p !== "object") return;
+    if (p.documentId && p.documentId !== documentId) return;
+    if (Array.isArray(p.updates)) p.updates.forEach(applyAwareness);
+    if (p.update !== undefined) applyAwareness(p.update);
+  };
+
   socket.on("connect", () => {
     handlers.onStatus("connected");
     socket.emit("join-document", {
       documentId,
       user: { id: user.id, name: user.name },
+    });
+    socket.emit("awareness-update", {
+      documentId,
+      update: encodeAwarenessUpdate(awareness, [doc.clientID]),
     });
   });
   socket.on("disconnect", () => handlers.onStatus("disconnected"));
@@ -162,6 +216,9 @@ export function connectCollab(
     apply(payload.update);
   });
 
+  socket.on("awareness-update", handleAwarenessPayload);
+  socket.on("awareness-state", handleAwarenessPayload);
+
   socket.on("active-users", (raw: unknown) =>
     handlers.onUsers(parseUsers(raw))
   );
@@ -169,6 +226,7 @@ export function connectCollab(
   return {
     destroy() {
       doc.off("update", onLocalUpdate);
+      awareness.off("update", onAwarenessUpdate);
       socket.disconnect();
     },
   };

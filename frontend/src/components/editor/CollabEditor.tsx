@@ -6,17 +6,13 @@ import {
   useState,
 } from "react";
 import * as Y from "yjs";
+import { Awareness } from "y-protocols/awareness";
 import type { AstRoot, BlockNode } from "../../types/ast";
 import { blockTypeValue, newParagraph } from "../../editor/blockOps";
 import { connectCollab, getCollabUser } from "../../collab/collabClient";
 import type { CollabStatus, CollabUser } from "../../collab/collabClient";
-import {
-  clearPresence,
-  presenceOf,
-  publishPresence,
-  readPresence,
-} from "../../collab/presence";
-import type { RemotePresence, SeenMap } from "../../collab/presence";
+import { publishCursor, readRemote } from "../../collab/presence";
+import type { RemotePresence } from "../../collab/presence";
 import {
   LOCAL,
   addBlockAfter,
@@ -48,6 +44,7 @@ const STATUS_TEXT: Record<CollabStatus, string> = {
 export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
   const [me] = useState<CollabUser>(() => getCollabUser());
   const docRef = useRef<Y.Doc | null>(null);
+  const awarenessRef = useRef<Awareness | null>(null);
   const initialRef = useRef(initial);
   const [blocks, setBlocks] = useState<BlockNode[]>([]);
   const [status, setStatus] = useState<CollabStatus>("connecting");
@@ -63,8 +60,6 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     null
   );
 
-  const seen = useRef<SeenMap>(new Map());
-  const beat = useRef(0);
   const cursorTimer = useRef<number | null>(null);
   const lastCursor = useRef<{
     blockId: string | null;
@@ -72,12 +67,15 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     end: number;
   }>({ blockId: null, start: 0, end: 0 });
 
-  const sendPresence = useCallback(() => {
-    const d = docRef.current;
-    if (!d) return;
-    beat.current += 1;
+  const publish = useCallback(() => {
+    const a = awarenessRef.current;
+    if (!a) return;
     const c = lastCursor.current;
-    publishPresence(d, me, c.blockId, c.start, c.end, beat.current);
+    publishCursor(
+      a,
+      me,
+      c.blockId ? { blockId: c.blockId, start: c.start, end: c.end } : null
+    );
   }, [me]);
 
   function handleCursor(id: string, start: number, end: number) {
@@ -85,7 +83,7 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     if (cursorTimer.current !== null) return;
     cursorTimer.current = window.setTimeout(() => {
       cursorTimer.current = null;
-      sendPresence();
+      publish();
     }, 120);
   }
 
@@ -93,7 +91,7 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     window.setTimeout(() => {
       if (document.activeElement instanceof HTMLTextAreaElement) return;
       lastCursor.current = { blockId: null, start: 0, end: 0 };
-      sendPresence();
+      publish();
     }, 150);
   }
 
@@ -103,15 +101,18 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     setStatus("connecting");
     setUsers([]);
     setRemote([]);
-    seen.current = new Map();
     lastCursor.current = { blockId: null, start: 0, end: 0 };
 
     const doc = new Y.Doc();
     docRef.current = doc;
     const arr = blocksOf(doc);
-    const presence = presenceOf(doc);
+
+    const awareness = new Awareness(doc);
+    awarenessRef.current = awareness;
+    publishCursor(awareness, me, null);
 
     const observer: Parameters<typeof arr.observeDeep>[0] = (events, tr) => {
+      
       if (tr.origin !== LOCAL) {
         const el = document.activeElement;
         if (el instanceof HTMLTextAreaElement) {
@@ -139,11 +140,10 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     };
     arr.observeDeep(observer);
 
-    const refreshRemote = () =>
-      setRemote(readPresence(doc, me.id, seen.current));
-    presence.observe(refreshRemote);
+    const refreshRemote = () => setRemote(readRemote(awareness));
+    awareness.on("change", refreshRemote);
 
-    const conn = connectCollab(documentId, me, doc, {
+    const conn = connectCollab(documentId, me, doc, awareness, {
       onStatus: setStatus,
       onUsers: setUsers,
       onSynced: () => {
@@ -153,29 +153,23 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
       },
     });
 
-    const timer = window.setInterval(() => {
-      if (lastCursor.current.blockId) sendPresence();
-      refreshRemote();
-    }, 5000);
-    const onUnload = () => clearPresence(doc, me.id);
-    window.addEventListener("beforeunload", onUnload);
-
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("beforeunload", onUnload);
       if (cursorTimer.current !== null) {
         window.clearTimeout(cursorTimer.current);
         cursorTimer.current = null;
       }
-      clearPresence(doc, me.id);
+      awareness.off("change", refreshRemote);
+      awareness.setLocalState(null);
       conn.destroy();
-      presence.unobserve(refreshRemote);
+      awareness.destroy();
       arr.unobserveDeep(observer);
       doc.destroy();
       docRef.current = null;
+      awarenessRef.current = null;
     };
-  }, [documentId, me, sendPresence]);
+  }, [documentId, me]);
 
+  
   useLayoutEffect(() => {
     const focusId = pendingFocus.current;
     if (focusId) {
@@ -201,6 +195,7 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
     }
   });
 
+  
   useEffect(() => {
     if (synced) onBlocks?.(blocks);
   }, [synced, blocks, onBlocks]);
@@ -274,6 +269,8 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
         <article className="paper">
           <BlockRenderer nodes={initial.children} />
         </article>
+        <p className="eb-hint">
+        </p>
       </>
     );
   }
@@ -346,6 +343,7 @@ export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
           />
         ))}
       </article>
+
       <p className="eb-hint">
         Enter adds a new block. Shift + Enter adds a new line. Backspace on an
         empty block removes it.
