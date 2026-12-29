@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { currentUser, initialDocuments } from "../data/documents";
 import type { DocsOutletContext, DocumentSummary } from "../data/documents";
 import { isApiEnabled } from "../services/apiClient";
@@ -12,12 +12,13 @@ import "./AppLayout.css";
 
 export default function AppLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [documents, setDocuments] = useState<DocumentSummary[]>(
     isApiEnabled ? [] : initialDocuments
   );
 
   useEffect(() => {
-    if (!isApiEnabled) return;
+    if (!isApiEnabled || pathname !== "/documents") return;
     let active = true;
     listDocuments()
       .then((list) => {
@@ -27,7 +28,7 @@ export default function AppLayout() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   const createDocument = async (): Promise<string> => {
     if (!isApiEnabled) {

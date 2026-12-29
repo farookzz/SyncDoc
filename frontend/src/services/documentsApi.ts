@@ -105,3 +105,17 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
   }
   return out;
 }
+
+// PUT /api/documents/:id
+export async function updateDocument(
+  id: string,
+  title: string,
+  content: AstRoot
+): Promise<DocumentData> {
+  const res = await apiRequest<Envelope>(
+    "PUT",
+    `/documents/${encodeURIComponent(id)}`,
+    { title, content }
+  );
+  return normalizeDocument(res.data);
+}

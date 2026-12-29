@@ -33,7 +33,11 @@ import BlockRenderer from "../blocks/BlockRenderer";
 import EditableBlock from "./EditableBlock";
 import "./editor.css";
 
-type Props = { documentId: string; initial: AstRoot };
+type Props = {
+  documentId: string;
+  initial: AstRoot;
+  onBlocks?: (blocks: BlockNode[]) => void;
+};
 
 const STATUS_TEXT: Record<CollabStatus, string> = {
   connecting: "Connecting to live editing...",
@@ -41,7 +45,7 @@ const STATUS_TEXT: Record<CollabStatus, string> = {
   disconnected: "Live server not reachable",
 };
 
-export default function CollabEditor({ documentId, initial }: Props) {
+export default function CollabEditor({ documentId, initial, onBlocks }: Props) {
   const [me] = useState<CollabUser>(() => getCollabUser());
   const docRef = useRef<Y.Doc | null>(null);
   const initialRef = useRef(initial);
@@ -108,7 +112,6 @@ export default function CollabEditor({ documentId, initial }: Props) {
     const presence = presenceOf(doc);
 
     const observer: Parameters<typeof arr.observeDeep>[0] = (events, tr) => {
-      
       if (tr.origin !== LOCAL) {
         const el = document.activeElement;
         if (el instanceof HTMLTextAreaElement) {
@@ -173,7 +176,6 @@ export default function CollabEditor({ documentId, initial }: Props) {
     };
   }, [documentId, me, sendPresence]);
 
-  
   useLayoutEffect(() => {
     const focusId = pendingFocus.current;
     if (focusId) {
@@ -198,6 +200,10 @@ export default function CollabEditor({ documentId, initial }: Props) {
       }
     }
   });
+
+  useEffect(() => {
+    if (synced) onBlocks?.(blocks);
+  }, [synced, blocks, onBlocks]);
 
   const active = blocks.find((b) => b.id === activeId) ?? null;
 
@@ -268,7 +274,6 @@ export default function CollabEditor({ documentId, initial }: Props) {
         <article className="paper">
           <BlockRenderer nodes={initial.children} />
         </article>
-        
       </>
     );
   }
@@ -341,7 +346,6 @@ export default function CollabEditor({ documentId, initial }: Props) {
           />
         ))}
       </article>
-
       <p className="eb-hint">
         Enter adds a new block. Shift + Enter adds a new line. Backspace on an
         empty block removes it.

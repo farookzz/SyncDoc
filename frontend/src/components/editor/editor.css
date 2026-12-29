@@ -276,3 +276,44 @@
   white-space: nowrap;
   border-radius: 4px 4px 4px 0;
 }
+
+@media (max-width: 600px) {
+  .eb-toolbar {
+    top: 50px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .eb-toolbar > * {
+    flex-shrink: 0;
+  }
+
+  .co-bar {
+    flex-wrap: wrap;
+  }
+
+  .eb {
+    padding-left: 8px;
+  }
+
+  .rc-layer {
+    left: 8px;
+  }
+
+  .eb-editors {
+    position: static;
+    margin-bottom: 4px;
+  }
+
+  .eb-h1 {
+    font-size: 28px;
+  }
+
+  .eb-h2 {
+    font-size: 22px;
+  }
+
+  .eb-code {
+    font-size: 16px;
+  }
+}

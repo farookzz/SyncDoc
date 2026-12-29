@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
 import BlockEditor from "../components/editor/BlockEditor";
+import CollabEditor from "../components/editor/CollabEditor";
+import { isCollabEnabled } from "../collab/collabClient";
 import { loadContent } from "../editor/documentStore";
 import { isApiEnabled } from "../services/apiClient";
 import { getDocument } from "../services/documentsApi";
+import { useAutosave } from "../services/useAutosave";
 import type { DocsOutletContext } from "../data/documents";
-import type { DocumentData } from "../types/ast";
+import type { BlockNode, DocumentData } from "../types/ast";
 import "./DocumentPage.css";
-import CollabEditor from "../components/editor/CollabEditor";
-import { isCollabEnabled } from "../collab/collabClient";
 
 function BackLink() {
   return (
@@ -39,14 +40,65 @@ function DemoDocument() {
       <BackLink />
       <span className="crumb">{doc.title}</span>
       <p className="page-note">
-        Demo mode: sample content.
-      </p>
+      {isCollabEnabled && "Live editing is on."}
+       </p>
       <BlockEditor
         key={doc.id}
         documentId={doc.id}
         initial={loadContent(doc.id)}
       />
     </main>
+  );
+}
+
+function ApiEditor({ doc }: { doc: DocumentData }) {
+  const [title, setTitle] = useState(doc.title);
+  const [blocks, setBlocks] = useState<BlockNode[] | null>(null);
+
+  const savedTitle = title.trim() || "Untitled document";
+  const { status, error } = useAutosave(doc.id, savedTitle, blocks);
+
+  const saveLabel =
+    status === "saving"
+      ? "Saving..."
+      : status === "saved"
+        ? "All changes saved"
+        : status === "error"
+          ? `Not saved: ${error}`
+          : "";
+
+  return (
+    <>
+      <input
+        className="title-input"
+        value={title}
+        maxLength={100}
+        placeholder="Untitled document"
+        aria-label="Document title"
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <p className="page-note">
+        {isCollabEnabled
+          ? "Live editing is on. Changes sync with everyone who opens this document."
+          : "The live server is not configured, so editing is not shared."}{" "}
+        <span className={`save-${status}`}>{saveLabel}</span>
+      </p>
+      {isCollabEnabled ? (
+        <CollabEditor
+          key={doc.id}
+          documentId={doc.id}
+          initial={doc.content}
+          onBlocks={setBlocks}
+        />
+      ) : (
+        <BlockEditor
+          key={doc.id}
+          documentId={doc.id}
+          initial={doc.content}
+          onBlocks={setBlocks}
+        />
+      )}
+    </>
   );
 }
 
@@ -92,27 +144,7 @@ function ApiDocument() {
           </p>
         </article>
       )}
-      {doc && (
-        <>
-          <span className="crumb">{doc.title}</span>
-         <p className="page-note">
-          {isCollabEnabled && "Live editing is on."}
-          </p>
-          {isCollabEnabled ? (
-            <CollabEditor
-              key={doc.id}
-              documentId={doc.id}
-              initial={doc.content}
-            />
-          ) : (
-            <BlockEditor
-              key={doc.id}
-              documentId={doc.id}
-              initial={doc.content}
-            />
-          )}
-        </>
-      )}
+      {doc && <ApiEditor key={doc.id} doc={doc} />}
     </main>
   );
 }

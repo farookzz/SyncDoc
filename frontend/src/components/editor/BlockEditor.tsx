@@ -10,9 +10,13 @@ import { saveContent } from "../../editor/documentStore";
 import EditableBlock from "./EditableBlock";
 import "./editor.css";
 
-type Props = { documentId: string; initial: AstRoot };
+type Props = {
+  documentId: string;
+  initial: AstRoot;
+  onBlocks?: (blocks: BlockNode[]) => void;
+};
 
-export default function BlockEditor({ documentId, initial }: Props) {
+export default function BlockEditor({ documentId, initial, onBlocks }: Props) {
   const [blocks, setBlocks] = useState<BlockNode[]>(() =>
     initial.children.length > 0 ? initial.children : [newParagraph()]
   );
@@ -25,6 +29,10 @@ export default function BlockEditor({ documentId, initial }: Props) {
   useEffect(() => {
     saveContent(documentId, { type: "document", children: blocks });
   }, [documentId, blocks]);
+
+  useEffect(() => {
+    onBlocks?.(blocks);
+  }, [blocks, onBlocks]);
 
   useEffect(() => {
     const id = pendingFocus.current;
