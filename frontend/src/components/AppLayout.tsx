@@ -5,37 +5,25 @@ import type { DocsOutletContext, DocumentSummary } from "../data/documents";
 import { isApiEnabled } from "../services/apiClient";
 import {
   createDocument as createDocumentApi,
-  listDocuments as listDocumentsApi,
+  listDocuments,
 } from "../services/documentsApi";
-import { clearSession, getToken, getUserLabel } from "../services/session";
+import { clearSession, getUserLabel } from "../services/session";
 import "./AppLayout.css";
 
 export default function AppLayout() {
   const navigate = useNavigate();
-  const [documents, setDocuments] = useState<DocumentSummary[]>(() =>
+  const [documents, setDocuments] = useState<DocumentSummary[]>(
     isApiEnabled ? [] : initialDocuments
   );
 
-  
   useEffect(() => {
-    if (!isApiEnabled || !getToken()) return;
-
+    if (!isApiEnabled) return;
     let active = true;
-    listDocumentsApi()
-      .then((docs) => {
-        if (!active) return;
-        const summaries: DocumentSummary[] = docs.map((d) => ({
-          id: d.id,
-          title: d.title,
-          updatedAt: d.updatedAt || d.createdAt || new Date().toISOString(),
-          collaborators: [],
-        }));
-        setDocuments(summaries);
+    listDocuments()
+      .then((list) => {
+        if (active) setDocuments(list);
       })
-      .catch((err) => {
-        console.error("Failed to fetch document list:", err);
-      });
-
+      .catch((err) => console.error("Could not load documents:", err));
     return () => {
       active = false;
     };

@@ -7,6 +7,8 @@ import { getDocument } from "../services/documentsApi";
 import type { DocsOutletContext } from "../data/documents";
 import type { DocumentData } from "../types/ast";
 import "./DocumentPage.css";
+import CollabEditor from "../components/editor/CollabEditor";
+import { isCollabEnabled } from "../collab/collabClient";
 
 function BackLink() {
   return (
@@ -93,14 +95,22 @@ function ApiDocument() {
       {doc && (
         <>
           <span className="crumb">{doc.title}</span>
-          <p className="page-note">
-            
+         <p className="page-note">
+          {isCollabEnabled && "Live editing is on."}
           </p>
-          <BlockEditor
-            key={doc.id}
-            documentId={doc.id}
-            initial={doc.content}
-          />
+          {isCollabEnabled ? (
+            <CollabEditor
+              key={doc.id}
+              documentId={doc.id}
+              initial={doc.content}
+            />
+          ) : (
+            <BlockEditor
+              key={doc.id}
+              documentId={doc.id}
+              initial={doc.content}
+            />
+          )}
         </>
       )}
     </main>

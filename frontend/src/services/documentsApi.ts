@@ -1,5 +1,6 @@
 import { apiRequest } from "./apiClient";
 import { DEFAULT_LANGUAGE } from "../editor/blockOps";
+import type { DocumentSummary } from "../data/documents";
 import type {
   AstRoot,
   BlockNode,
@@ -68,7 +69,7 @@ export async function createDocument(title: string): Promise<DocumentData> {
   return normalizeDocument(res.data);
 }
 
-
+// GET /api/documents/:id
 export async function getDocument(id: string): Promise<DocumentData> {
   const res = await apiRequest<Envelope>(
     "GET",
@@ -78,12 +79,29 @@ export async function getDocument(id: string): Promise<DocumentData> {
 }
 
 // GET /api/documents
-export async function listDocuments(): Promise<DocumentData[]> {
+export async function listDocuments(): Promise<DocumentSummary[]> {
   const res = await apiRequest<Envelope>("GET", "/documents");
-  const list = Array.isArray(res.data)
-    ? res.data
-    : Array.isArray(res)
-    ? res
-    : [];
-  return list.map(normalizeDocument);
+  const raw = res.data;
+  const list = Array.isArray(raw)
+    ? raw
+    : (raw as { documents?: unknown } | null)?.documents;
+  if (!Array.isArray(list)) return [];
+
+  const out: DocumentSummary[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const d = item as Record<string, unknown>;
+    const id = String(d.id ?? d._id ?? "");
+    if (!id) continue;
+    out.push({
+      id,
+      title: typeof d.title === "string" ? d.title : "Untitled document",
+      updatedAt:
+        typeof d.updatedAt === "string"
+          ? d.updatedAt
+          : new Date().toISOString(),
+      collaborators: [],
+    });
+  }
+  return out;
 }
