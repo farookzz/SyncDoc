@@ -4,7 +4,8 @@
   "description": "Collaborative Document Engine with AST Conflict Resolution",
   "main": "index.js",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "start": "node src/realtime/socket-server.js"
   },
   "keywords": [],
   "author": "",
