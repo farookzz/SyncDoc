@@ -1,16 +1,31 @@
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const jwt = require("jsonwebtoken");
 const { io: createClient } = require("socket.io-client");
 const { createSocketServer } = require("../src/realtime/socket-server");
 
-test("should accept a client connection and handle disconnection", async () => {
-    const { httpServer, io } = createSocketServer();
+const JWT_SECRET = "test-secret";
+const USER_ID = "507f1f77bcf86cd799439011";
+
+test("should accept an authenticated client connection and handle disconnection", async () => {
+    const token = jwt.sign(
+        { id: USER_ID },
+        JWT_SECRET
+    );
+
+    const { httpServer, io } = createSocketServer({
+        jwtSecret: JWT_SECRET
+    });
 
     await new Promise((resolve) => httpServer.listen(0, resolve));
 
     const client = createClient(
         `http://localhost:${httpServer.address().port}`,
-        { reconnection: false }
+        {
+            reconnection: false,
+            auth: { token }
+        }
     );
 
     try {
@@ -28,9 +43,13 @@ test("should accept a client connection and handle disconnection", async () => {
         client.disconnect();
 
         await disconnected;
+
         assert.equal(client.connected, false);
     } finally {
         client.close();
-        io.close();
+
+        await new Promise((resolve) => {
+            io.close(resolve);
+        });
     }
 });
