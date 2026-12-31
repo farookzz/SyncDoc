@@ -94,3 +94,19 @@ test("rejects a missing output path", async () => {
         /A valid output path is required/
     );
 });
+test("rejects an output path with a nonexistent directory", async () => {
+    const ast = {
+        type: "document",
+        children: []
+    };
+
+    const outputPath = path.join(
+        os.tmpdir(),
+        "syncdoc-missing-directory",
+        "document.pdf"
+    );
+
+    await assert.rejects(
+        exportASTToPDF(ast, outputPath)
+    );
+});
