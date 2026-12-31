@@ -90,3 +90,38 @@ test("rejects nested children inside leaf nodes", () => {
 
     assert.equal(validateAST(ast).valid, false);
 });
+test("rejects array as a child node", () => {
+    const ast = {
+        type: "document",
+        children: [[{ id: "p1", type: "paragraph", text: "Invalid" }]]
+    };
+
+    assert.equal(validateAST(ast).valid, false);
+});
+
+test("rejects null child nodes", () => {
+    const ast = {
+        type: "document",
+        children: [null]
+    };
+
+    assert.equal(validateAST(ast).valid, false);
+});
+
+test("rejects missing node IDs", () => {
+    const ast = {
+        type: "document",
+        children: [{ type: "paragraph", text: "Missing ID" }]
+    };
+
+    assert.equal(validateAST(ast).valid, false);
+});
+
+test("rejects non-integer heading levels", () => {
+    const ast = {
+        type: "document",
+        children: [{ id: "h1", type: "heading", level: 2.5, text: "Invalid" }]
+    };
+
+    assert.equal(validateAST(ast).valid, false);
+});

@@ -127,3 +127,20 @@ test("rejects invalid AST input", () => {
         /Invalid AST/
     );
 });
+test("escapes script payloads in AST text", () => {
+    const ast = {
+        type: "document",
+        children: [
+            {
+                id: "p1",
+                type: "paragraph",
+                text: '<script>alert("XSS")</script>'
+            }
+        ]
+    };
+
+    const html = convertASTToHTML(ast);
+
+    assert.doesNotMatch(html, /<script/i);
+    assert.match(html, /&lt;script&gt;/);
+});

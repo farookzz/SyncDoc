@@ -41,3 +41,38 @@ test("preserves allowed HTML elements", () => {
 test("rejects non-string HTML input", () => {
     assert.throws(() => sanitizeHTML(123), TypeError);
 });
+test("removes SVG-based XSS payloads", () => {
+    const result = sanitizeHTML(
+        '<svg onload="alert(1)"><script>alert(2)</script></svg>'
+    );
+
+    assert.doesNotMatch(result, /<svg/i);
+    assert.doesNotMatch(result, /<script/i);
+    assert.doesNotMatch(result, /onload/i);
+});
+
+test("removes iframe injection", () => {
+    const result = sanitizeHTML(
+        '<p>Safe content</p><iframe src="javascript:alert(1)"></iframe>'
+    );
+
+    assert.match(result, /Safe content/);
+    assert.doesNotMatch(result, /<iframe/i);
+});
+
+test("removes style-based HTML injection", () => {
+    const result = sanitizeHTML(
+        '<p style="background-image:url(javascript:alert(1))">Safe content</p>'
+    );
+
+    assert.match(result, /Safe content/);
+    assert.doesNotMatch(result, /style=/i);
+});
+
+test("removes encoded script injection", () => {
+    const result = sanitizeHTML(
+        '&lt;script&gt;alert(1)&lt;/script&gt;'
+    );
+
+    assert.doesNotMatch(result, /<script/i);
+});
