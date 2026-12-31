@@ -9,46 +9,58 @@ import {
 import CollaborativeEditor from "../components/CollaborativeEditor";
 import "./DocumentPage.css";
 
+type DocumentLoadState =
+  | {
+      id: string;
+      status: "success";
+      title: string;
+      ast: AstRoot;
+    }
+  | {
+      id: string;
+      status: "error";
+      message: string;
+    };
+
 export default function DocumentPage() {
   const { id } = useParams();
 
-  const [ast, setAst] = useState<AstRoot | null>(null);
-  const [title, setTitle] = useState("Document");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadState, setLoadState] =
+    useState<DocumentLoadState | null>(null);
+
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
   // Load document from backend.
   useEffect(() => {
-    if (!id) {
-      setError("Document ID is missing.");
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
 
+    const documentId = id;
     let active = true;
 
     async function loadDocument() {
       try {
-        const documentData = await getDocument(id!);
+        const documentData = await getDocument(documentId);
 
         if (!active) return;
 
-        setTitle(documentData.title);
-        setAst(documentData.content);
+        setLoadState({
+          id: documentId,
+          status: "success",
+          title: documentData.title,
+          ast: documentData.content,
+        });
       } catch (err) {
         if (!active) return;
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load document."
-        );
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+        setLoadState({
+          id: documentId,
+          status: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Unable to load document.",
+        });
       }
     }
 
@@ -58,6 +70,32 @@ export default function DocumentPage() {
       active = false;
     };
   }, [id]);
+
+  // Use the result only when it belongs to the current document.
+  const currentState =
+    loadState?.id === id ? loadState : null;
+
+  const loading =
+    Boolean(id) &&
+    (!currentState || currentState.status !== "success" &&
+      currentState.status !== "error");
+
+  const title =
+    currentState?.status === "success"
+      ? currentState.title
+      : "Document";
+
+  const ast =
+    currentState?.status === "success"
+      ? currentState.ast
+      : null;
+
+  const error =
+    !id
+      ? "Document ID is missing."
+      : currentState?.status === "error"
+        ? currentState.message
+        : "";
 
   // Export document as downloadable HTML.
   async function handleExport() {
