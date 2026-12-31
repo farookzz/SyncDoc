@@ -1,0 +1,22 @@
+{
+  "type": "document",
+  "children": [
+    {
+      "id": "block-001",
+      "type": "heading",
+      "level": 1,
+      "text": "Welcome to SyncDoc"
+    },
+    {
+      "id": "block-002",
+      "type": "paragraph",
+      "text": "A collaborative document editor."
+    },
+    {
+      "id": "block-003",
+      "type": "code",
+      "language": "javascript",
+      "text": "console.log('Hello SyncDoc');"
+    }
+  ]
+}

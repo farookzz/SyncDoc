@@ -1,0 +1,16 @@
+{
+  "type": "document",
+  "children": [
+    {
+      "id": "block-001",
+      "type": "heading",
+      "level": 1,
+      "text": "First Heading"
+    },
+    {
+      "id": "block-001",
+      "type": "paragraph",
+      "text": "Duplicate ID example."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "document",
+  "children": [
+    {
+      "id": "block-001",
+      "type": "paragraph",
+      "text": "This paragraph must not contain children.",
+      "children": [
+        {
+          "id": "block-002",
+          "type": "heading",
+          "level": 2,
+          "text": "Nested Heading"
+        }
+      ]
+    }
+  ]
+}
