@@ -11,6 +11,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "dompurify": "^3.5.3",
+    "jsdom": "^29.1.1",
     "mongoose": "^9.13.6",
     "pdfkit": "^0.21.0"
   }

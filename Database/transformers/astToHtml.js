@@ -1,4 +1,5 @@
 const validateAST = require("../validators/astValidator");
+const sanitizeHTML = require("../security/htmlSanitizer");
 
 function escapeHTML(value) {
     return value.replace(/[&<>"']/g, character => {
@@ -40,7 +41,9 @@ function convertASTToHTML(ast) {
         }
     });
 
-    return `<div class="syncdoc-document">\n${html.join("\n")}\n</div>`;
+    const generatedHTML = `<div class="syncdoc-document">\n${html.join("\n")}\n</div>`;
+
+    return sanitizeHTML(generatedHTML);
 }
 
 module.exports = convertASTToHTML;

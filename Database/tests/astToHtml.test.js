@@ -72,7 +72,7 @@ test("converts code nodes with language class", () => {
     const html = convertASTToHTML(ast);
 
     assert.match(html, /class="language-javascript"/);
-    assert.match(html, /console\.log\(&#39;Hello&#39;\);/);
+    assert.match(html, /console\.log\('Hello'\);/);
 });
 
 test("escapes HTML special characters", () => {
@@ -92,7 +92,7 @@ test("escapes HTML special characters", () => {
     assert.doesNotMatch(html, /<script>/);
     assert.match(html, /&lt;script&gt;/);
     assert.match(html, /&amp;/);
-    assert.match(html, /&quot;test&quot;/);
+    assert.match(html, /"test"/);
 });
 
 test("converts an empty document", () => {
