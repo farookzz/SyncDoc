@@ -1,0 +1,11 @@
+{
+  "type": "paragraph",
+  "children": [
+    {
+      "id": "block-001",
+      "type": "heading",
+      "level": 1,
+      "text": "Invalid Root Example"
+    }
+  ]
+}

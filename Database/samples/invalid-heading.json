@@ -1,0 +1,11 @@
+{
+  "type": "document",
+  "children": [
+    {
+      "id": "block-001",
+      "type": "heading",
+      "level": 9,
+      "text": "Invalid Heading Level"
+    }
+  ]
+}

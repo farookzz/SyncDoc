@@ -18,17 +18,22 @@ function validateAST(ast) {
 
     const ids = new Set();
 
-    ast.children.forEach((node, index) => {
+    function validateChildren(nodes, index = 0) {
+        if (index >= nodes.length) {
+            return;
+        }
+
+        const node = nodes[index];
         const position = `Node ${index + 1}`;
 
         if (!node || typeof node !== "object" || Array.isArray(node)) {
             errors.push(`${position} must be an object`);
-            return;
+            return validateChildren(nodes, index + 1);
         }
 
         if (!NODE_TYPES.includes(node.type)) {
             errors.push(`${position} has an unsupported node type`);
-            return;
+            return validateChildren(nodes, index + 1);
         }
 
         if (typeof node.id !== "string" || node.id.trim() === "") {
@@ -58,7 +63,11 @@ function validateAST(ast) {
         if ("children" in node) {
             errors.push(`${position} cannot contain child nodes`);
         }
-    });
+
+        return validateChildren(nodes, index + 1);
+    }
+
+    validateChildren(ast.children);
 
     return {
         valid: errors.length === 0,
