@@ -2,7 +2,7 @@
 import { io, type Socket } from "socket.io-client";
 import { getToken } from "./api";
 
-const SOCKET_URL = "https://nearness-parakeet-gas.ngrok-free.dev";
+const SOCKET_URL = "http://localhost:5000";
 
 let socket: Socket | null = null;
 

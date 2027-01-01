@@ -9,14 +9,17 @@ const Document = require("../../Database/models/Document");
 const SharedDocumentManager = require("./shared-document-manager");
 
 function createSocketServer({
+    httpServer = null,
     documentManager = new SharedDocumentManager(),
     persistence = null,
     documentModel = Document,
     jwtSecret = process.env.JWT_SECRET
 } = {}) {
-    const httpServer = http.createServer();
+    // Reuse the Express HTTP server when provided.
+    // Otherwise, create a standalone HTTP server.
+    const server = httpServer || http.createServer();
 
-    const io = new Server(httpServer, {
+    const io = new Server(server, {
         cors: {
             origin: "*"
         }
@@ -244,7 +247,7 @@ function createSocketServer({
     });
 
     return {
-        httpServer,
+        httpServer: server,
         io,
         documentManager
     };

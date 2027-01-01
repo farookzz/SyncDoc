@@ -1,25 +1,58 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { currentUser, initialDocuments } from "../data/documents";
+import { currentUser } from "../data/documents";
 import type { DocsOutletContext, DocumentSummary } from "../data/documents";
+import {
+  fetchDocuments,
+  createDocument as createDocumentApi,
+} from "../services/documents";
 import "./AppLayout.css";
 
 export default function AppLayout() {
-  const [documents, setDocuments] =
-    useState<DocumentSummary[]>(initialDocuments);
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const createDocument = () => {
-    const id = `doc-${Date.now()}`;
+  useEffect(() => {
+    const loadDocuments = async () => {
+      try {
+        const data = await fetchDocuments();
+
+        setDocuments(
+          data.map((doc) => ({
+            id: doc.id,
+            title: doc.title,
+            updatedAt: doc.updatedAt || new Date().toISOString(),
+            collaborators: [currentUser],
+          }))
+        );
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Unable to load documents"
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadDocuments();
+  }, []);
+
+  const createDocument = async (): Promise<string> => {
+    const doc = await createDocumentApi("Untitled document");
+
     setDocuments((prev) => [
       {
-        id,
-        title: "Untitled document",
-        updatedAt: new Date().toISOString(),
+        id: doc.id,
+        title: doc.title,
+        updatedAt: doc.updatedAt || new Date().toISOString(),
         collaborators: [currentUser],
       },
       ...prev,
     ]);
-    return id;
+
+    return doc.id;
   };
 
   const context: DocsOutletContext = { documents, createDocument };
@@ -35,7 +68,18 @@ export default function AppLayout() {
           {currentUser.name.charAt(0)}
         </div>
       </header>
-      <Outlet context={context} />
+
+      {loading ? (
+        <main className="browser">
+          <p>Loading documents...</p>
+        </main>
+      ) : error ? (
+        <main className="browser">
+          <p role="alert">{error}</p>
+        </main>
+      ) : (
+        <Outlet context={context} />
+      )}
     </div>
   );
 }
