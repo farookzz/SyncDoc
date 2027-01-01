@@ -1,7 +1,11 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiRequest, setToken } from "../services/api";
+import {
+  apiRequest,
+  setToken,
+  setUserEmail,
+} from "../services/api";
 
 type LoginResponse = {
   status: string;
@@ -34,7 +38,13 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
 
+      // Save authentication token.
       setToken(response.data.token);
+
+      // Save authenticated user's email.
+      setUserEmail(response.data.user.email);
+
+      // Navigate to documents page.
       navigate("/documents");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");

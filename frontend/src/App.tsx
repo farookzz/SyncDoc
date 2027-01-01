@@ -6,21 +6,23 @@ import DocumentPage from "./pages/DocumentPage";
 import LoginPage from "./pages/LoginPage";
 import { getToken } from "./services/api";
 
+function ProtectedRoute() {
+  const token = getToken();
+
+  return token ? (
+    <AppLayout />
+  ) : (
+    <Navigate to="/login" replace />
+  );
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
 
-        <Route
-          element={
-            getToken() ? (
-              <AppLayout />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        >
+        <Route element={<ProtectedRoute />}>
           <Route path="/documents" element={<DocumentBrowser />} />
           <Route path="/documents/:id" element={<DocumentPage />} />
         </Route>

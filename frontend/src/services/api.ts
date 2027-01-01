@@ -75,3 +75,12 @@ export async function apiDownload(
 
   return response.blob();
 }
+// Save authenticated user's email.
+export function setUserEmail(email: string): void {
+  localStorage.setItem("syncdoc_user_email", email);
+}
+
+// Get authenticated user's email.
+export function getUserEmail(): string | null {
+  return localStorage.getItem("syncdoc_user_email");
+}

@@ -1,8 +1,8 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { currentUser } from "../data/documents";
 import type { DocsOutletContext, DocumentSummary } from "../data/documents";
+import { getUserEmail } from "../services/api";
 import {
   fetchDocuments,
   createDocument as createDocumentApi,
@@ -13,6 +13,17 @@ export default function AppLayout() {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const userEmail = getUserEmail() || "User";
+  const userInitial = userEmail.charAt(0).toUpperCase();
+
+  const currentUser = useMemo(
+    () => ({
+      name: userEmail.split("@")[0],
+      color: "#16a34a",
+    }),
+    [userEmail]
+  );
 
   useEffect(() => {
     const loadDocuments = async () => {
@@ -37,7 +48,7 @@ export default function AppLayout() {
     };
 
     loadDocuments();
-  }, []);
+  }, [currentUser]);
 
   const createDocument = async (): Promise<string> => {
     const doc = await createDocumentApi("Untitled document");
@@ -64,8 +75,9 @@ export default function AppLayout() {
           <span className="brand-mark">S</span>
           SyncDoc
         </Link>
-        <div className="me" title={currentUser.name}>
-          {currentUser.name.charAt(0)}
+
+        <div className="me" title={userEmail}>
+          {userInitial}
         </div>
       </header>
 
