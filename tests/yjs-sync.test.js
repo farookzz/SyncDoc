@@ -81,3 +81,45 @@ test("should not duplicate content when the same update is applied twice", () =>
     target.destroy();
   }
 });
+test("should preserve concurrent edits when updates are applied repeatedly in different orders", () => {
+  const userA = new Y.Doc();
+  const userB = new Y.Doc();
+  const replica1 = new Y.Doc();
+  const replica2 = new Y.Doc();
+
+  try {
+    const textA = userA.getText("content");
+    const textB = userB.getText("content");
+
+    // Both users edit independently.
+    textA.insert(0, "Edit A");
+    textB.insert(0, "Edit B");
+
+    const updateA = Y.encodeStateAsUpdate(userA);
+    const updateB = Y.encodeStateAsUpdate(userB);
+
+    // Apply updates in opposite orders and repeat them.
+    Y.applyUpdate(replica1, updateA);
+    Y.applyUpdate(replica1, updateB);
+    Y.applyUpdate(replica1, updateA);
+
+    Y.applyUpdate(replica2, updateB);
+    Y.applyUpdate(replica2, updateA);
+    Y.applyUpdate(replica2, updateB);
+
+    const result1 = replica1.getText("content").toString();
+    const result2 = replica2.getText("content").toString();
+
+    // Both replicas must converge without duplicate edits.
+    assert.equal(result1, result2);
+    assert.ok(
+      result1 === "Edit AEdit B" ||
+      result1 === "Edit BEdit A"
+    );
+  } finally {
+    userA.destroy();
+    userB.destroy();
+    replica1.destroy();
+    replica2.destroy();
+  }
+});
