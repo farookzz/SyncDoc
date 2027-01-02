@@ -30,11 +30,17 @@ export default function DocumentBrowser() {
         return byField || a.id.localeCompare(b.id);
       });
   }, [documents, query, sort]);
-
-  const handleNew = () => {
-    const id = createDocument();
+const handleNew = async () => {
+  try {
+    const id = await createDocument();
     navigate(`/documents/${id}`);
-  };
+  } catch (error) {
+    console.error("Failed to create document:", error);
+    alert(
+      error instanceof Error ? error.message : "Unable to create document"
+    );
+  }
+};
 
   return (
     <main className="browser">

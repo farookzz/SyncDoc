@@ -9,7 +9,7 @@ export type DocumentSummary = {
 
 export type DocsOutletContext = {
   documents: DocumentSummary[];
-  createDocument: () => string;
+  createDocument: () => Promise<string>;
 };
 
 const people = {

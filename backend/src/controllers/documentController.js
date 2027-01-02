@@ -1,5 +1,7 @@
 
 const Document = require("../../../Database/models/Document");
+const validateAST = require("../../../Database/validators/astValidator");
+const astToHtml = require("../utils/astToHtml");
 
 const createDocument = async (req, res) => {
   try {
@@ -253,9 +255,85 @@ const updateDocument = async (req, res) => {
   }
 };
 
+// EXPORT DOCUMENT AS HTML
+const exportDocument = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { format } = req.query;
+    const ownerId = req.user?.id;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        status: "error",
+        message: "Authentication required",
+      });
+    }
+
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid document ID",
+      });
+    }
+
+    if (format !== "html") {
+      return res.status(400).json({
+        status: "error",
+        message: "Unsupported export format. Use format=html",
+      });
+    }
+
+    const document = await Document.findOne({
+      _id: id,
+      ownerId,
+    });
+
+    if (!document) {
+      return res.status(404).json({
+        status: "error",
+        message: "Document not found",
+      });
+    }
+
+    const validation = validateAST(document.content);
+
+    if (!validation.valid) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid document structure",
+        errors: validation.errors,
+      });
+    }
+
+    const html = astToHtml(document.content, document.title);
+
+    const safeFilename =
+      document.title.replace(/[^a-z0-9-_]/gi, "_").slice(0, 100) ||
+      "document";
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${safeFilename}.html"`
+    );
+
+    return res.status(200).send(html);
+  } catch (error) {
+    console.error("Export document error:", error.message);
+
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
+};
+
+// EXPORT CONTROLLERS
 module.exports = {
   createDocument,
   getDocuments,
   getDocument,
   updateDocument,
+  exportDocument,
 };

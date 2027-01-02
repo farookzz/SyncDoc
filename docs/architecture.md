@@ -1,79 +1,372 @@
-# SyncDoc – System Architecture
+# SyncDoc — System Architecture
 
-**Project:** Collaborative Document Engine with AST Conflict Resolution  
-**Status:** Team Lead Proposal – Pending Team Review  
-**Version:** 1.1
+**Project:** Collaborative Document Engine with AST Conflict Resolution
+**Document Status:** Implementation Documentation
+**Version:** 2.0
 
 ## 1. Project Overview
 
-SyncDoc is a collaborative document editor that allows multiple users to edit structured documents simultaneously.
+SyncDoc is a collaborative document editing application that allows authenticated users to create, retrieve, update and collaboratively edit structured documents.
 
-The document is represented using an Abstract Syntax Tree (AST), which organizes content into blocks such as headings, paragraphs, and code blocks.
+Document content is represented using an Abstract Syntax Tree (AST). The current frontend AST definition supports heading, paragraph and code blocks.
 
-Yjs CRDT manages concurrent editing changes, while Socket.io transports synchronization updates between connected users.
+Yjs CRDT manages collaborative document state, while Socket.IO transports synchronization updates between connected clients.
 
-The goal is to prevent destructive overwrites and preserve each user's changes during collaborative editing.
+MongoDB stores user information, document content and persisted Yjs synchronization state.
+
+The backend provides REST APIs for authentication and document management. It also attaches Socket.IO to the same HTTP server to support real-time collaboration.
 
 ## 2. Technology Stack
 
-| Layer | Technology |
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Frontend | React 19 + TypeScript | User interface and document editing |
+| Frontend tooling | Vite | Development server and production build |
+| Backend | Node.js + Express 5 | REST API and server-side application logic |
+| Database | MongoDB + Mongoose | User, document and synchronization-state storage |
+| Authentication | JWT + bcryptjs | Token authentication and password hashing |
+| Real-time communication | Socket.IO | Client connections and document updates |
+| Conflict-free synchronization | Yjs CRDT | Collaborative document state |
+| Testing | Node.js test runner | Automated tests |
+
+## 3. High-Level System Architecture
+
+```text
+                 +---------------------------+
+                 |       React Frontend      |
+                 |     TypeScript + Vite     |
+                 +-------------+-------------+
+                               |
+                  REST API     |    Socket.IO
+                               |
+                 +-------------v-------------+
+                 |       Express Backend     |
+                 |                           |
+                 | Authentication Routes     |
+                 | Document Routes           |
+                 | JWT Middleware            |
+                 | Socket.IO Server          |
+                 +-------------+-------------+
+                               |
+                 +-------------v-------------+
+                 |          MongoDB          |
+                 |                           |
+                 | User                      |
+                 | Document                  |
+                 | DocumentSyncState         |
+                 +---------------------------+
+```
+
+The Express application and Socket.IO server share the same HTTP server. The default backend port is `5000`.
+
+## 4. Frontend Architecture
+
+The frontend is implemented using React and TypeScript.
+
+### 4.1 Main Responsibilities
+
+- Display the application interface.
+- Provide user registration and login screens.
+- Display the document browser.
+- Render structured heading, paragraph and code blocks.
+- Retrieve and update documents through REST APIs.
+- Establish authenticated Socket.IO connections.
+- Apply and display collaborative document updates.
+- Request HTML document exports.
+
+### 4.2 Main Frontend Modules
+
+| Module | Responsibility |
 |---|---|
-| Frontend | React + TypeScript |
-| Backend | Node.js + Express |
-| Database | MongoDB + Mongoose |
-| Real-time communication | Socket.io |
-| Conflict-free synchronization | Yjs CRDT |
-| HTML sanitization | DOMPurify |
-| Export | HTML / PDF |
+| `App.tsx` | Application routing and main application setup |
+| `components/AppLayout.tsx` | Main application layout |
+| `components/CollaborativeEditor.tsx` | Collaborative editing integration |
+| `components/blocks/` | Structured document block rendering |
+| `pages/LoginPage.tsx` | User login |
+| `pages/DocumentBrowser.tsx` | Document listing and creation interface |
+| `pages/DocumentPage.tsx` | Individual document interface |
+| `services/api.ts` | Authenticated REST API requests |
+| `services/documents.ts` | Document-related frontend operations |
+| `services/socket.ts` | Socket.IO connection management |
+| `types/ast.ts` | TypeScript AST definitions |
 
-## 3. System Modules
+The frontend currently configures its REST API URL as `http://localhost:5000/api` and its Socket.IO URL as `http://localhost:5000`.
 
-### 3.1 Frontend – Editor UI
-- Display document browser and editor.
-- Render heading, paragraph, and code blocks.
-- Connect to backend document APIs.
-- Display live changes, cursors, and user presence.
-- Update affected document blocks when changes arrive.
+## 5. Backend Architecture
 
-### 3.2 Backend – API Integration
-- Provide document create, retrieve, update, and list APIs.
-- Connect frontend requests with MongoDB.
-- Integrate document persistence and real-time synchronization.
-- Coordinate export and integration workflows.
+The backend uses Express to handle HTTP requests and Socket.IO for real-time communication.
 
-### 3.3 Database – AST
-- Store structured document data.
-- Define Mongoose schemas for document nodes.
-- Validate nested AST structures recursively.
-- Support AST-to-HTML transformation.
+### 5.1 Main Responsibilities
 
-### 3.4 Real-Time Synchronization
-- Use Yjs to maintain collaborative document state.
-- Use Socket.io to transport synchronization updates.
-- Manage document rooms and update propagation.
-- Support user presence and editing indicators.
-- Handle simultaneous editing without losing changes.
+- Connect to MongoDB.
+- Handle user registration and login.
+- Verify JWT authentication.
+- Provide document management APIs.
+- Enforce document ownership.
+- Validate document content.
+- Convert AST content into HTML.
+- Manage authenticated collaborative sessions.
+- Persist and restore Yjs document state.
 
-### 3.5 Transformation Pipeline
-- Convert AST structures into HTML.
-- Sanitize generated HTML using DOMPurify.
-- Support HTML and PDF export.
-- Prevent unsafe HTML content from being included in exported output.
+### 5.2 Main Backend Modules
 
-## 4. High-Level Architecture Flow
+| Module | Responsibility |
+|---|---|
+| `backend/src/app.js` | Express application and API route registration |
+| `backend/src/server.js` | MongoDB connection and HTTP server startup |
+| `backend/src/config/database.js` | MongoDB connection configuration |
+| `backend/src/controllers/authController.js` | Registration and login |
+| `backend/src/controllers/documentController.js` | Document operations and HTML export |
+| `backend/src/middleware/authMiddleware.js` | JWT verification |
+| `backend/src/routes/authRoutes.js` | Authentication routes |
+| `backend/src/routes/documentRoutes.js` | Protected document routes |
+| `backend/src/utils/astToHtml.js` | AST-to-HTML conversion |
 
-1. A user opens the React frontend.
-2. The frontend requests a document through the Express API.
-3. The backend retrieves the document from MongoDB.
-4. The editor displays the document as structured blocks.
-5. Users join the same real-time collaboration session.
-6. Yjs manages concurrent document changes.
-7. Socket.io transports updates between connected clients.
-8. Each client's editor renders the updated document state.
-9. The backend persists document data according to the agreed persistence strategy.
-10. The transformation pipeline handles HTML/PDF export.
+## 6. Database Architecture
 
-## 5. Team Ownership
+MongoDB is accessed through Mongoose models.
+
+### 6.1 User Model
+
+The `User` model stores:
+
+- Email address.
+- Password hash.
+- Creation and update timestamps.
+
+Passwords are hashed using bcryptjs before storage. The password hash is excluded from normal model queries by default.
+
+### 6.2 Document Model
+
+The `Document` model stores:
+
+- Document title.
+- Structured AST content.
+- Document owner ID.
+- Creation and update timestamps.
+
+Document content is validated using the AST validator before persistence.
+
+### 6.3 DocumentSyncState Model
+
+The `DocumentSyncState` model stores:
+
+- Document ID.
+- Encoded Yjs state as a MongoDB Buffer.
+- Creation and update timestamps.
+
+A unique document ID is used for the synchronization-state record.
+
+## 7. AST Document Structure
+
+The AST provides a structured representation of document content.
+
+The current TypeScript definitions include the following node types:
+
+### 7.1 Heading Node
+
+- `id`: Unique block identifier.
+- `type`: `heading`.
+- `level`: Heading level from 1 to 6.
+- `text`: Heading content.
+
+### 7.2 Paragraph Node
+
+- `id`: Unique block identifier.
+- `type`: `paragraph`.
+- `text`: Paragraph content.
+
+### 7.3 Code Node
+
+- `id`: Unique block identifier.
+- `type`: `code`.
+- `language`: Code language identifier.
+- `text`: Code content.
+
+### 7.4 AST Root
+
+The root structure contains:
+
+- `type`: `document`.
+- `children`: An array of supported block nodes.
+
+The backend validates document AST content before accepting it for storage and export.
+
+## 8. Authentication and Authorization
+
+SyncDoc uses JWT-based authentication.
+
+### 8.1 Registration
+
+1. The client sends an email and password.
+2. The backend validates the input.
+3. The email is normalized.
+4. The password is hashed using bcryptjs with 12 salt rounds.
+5. The user is stored in MongoDB.
+
+### 8.2 Login
+
+1. The client submits email and password.
+2. The backend retrieves the matching user.
+3. bcryptjs compares the supplied password with the stored hash.
+4. The backend signs a JWT containing the user ID.
+5. The token is configured to expire after one hour.
+
+### 8.3 Protected API Requests
+
+Protected document endpoints require:
+
+`Authorization: Bearer <token>`
+
+The authentication middleware verifies the token and attaches the authenticated user ID to the request.
+
+Document queries are scoped to the authenticated owner.
+
+### 8.4 Socket.IO Authentication
+
+Socket.IO clients provide the JWT through the connection authentication payload.
+
+The Socket.IO middleware verifies the token and associates the authenticated user ID with the socket connection.
+
+Document ownership is checked before joining a document room and again before accepting document updates.
+
+## 9. REST API Design
+
+The API uses the `/api` prefix.
+
+### 9.1 Health Check
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Backend health check |
+
+### 9.2 Authentication APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Authenticate a user |
+
+### 9.3 Document APIs
+
+| Method | Endpoint | Authentication |
+|---|---|---|
+| POST | `/api/documents` | Required |
+| GET | `/api/documents` | Required |
+| GET | `/api/documents/:id` | Required |
+| PUT | `/api/documents/:id` | Required |
+| GET | `/api/documents/:id/export?format=html` | Required |
+
+The document APIs validate input, verify ownership and return appropriate HTTP error responses for invalid requests or inaccessible documents.
+
+## 10. Real-Time Synchronization Architecture
+
+Yjs manages the collaborative document state, while Socket.IO provides communication between clients.
+
+### 10.1 Connection Workflow
+
+1. The frontend retrieves the stored JWT.
+2. The frontend establishes a Socket.IO connection.
+3. The backend verifies the JWT.
+4. The authenticated client requests to join a document.
+5. The backend validates the document ID and ownership.
+6. The backend obtains or creates the shared Yjs document.
+7. Previously persisted Yjs state is restored when available.
+8. The server joins the client to the document room.
+9. The server sends the initial synchronization update.
+
+### 10.2 Socket.IO Events
+
+| Event | Direction | Purpose |
+|---|---|---|
+| `join-document` | Client to server | Request access to a document room |
+| `document-sync` | Server to client | Send initial Yjs synchronization state |
+| `document-update` | Client to server | Submit a collaborative update |
+| `document-update` | Server to other room clients | Broadcast an accepted update |
+
+### 10.3 Update Processing
+
+When a client sends a document update:
+
+1. The server validates the document ID.
+2. The server checks that the client has joined the document room.
+3. The server validates the update payload.
+4. Document ownership is checked again.
+5. The Yjs update is applied to the shared document.
+6. The updated state is saved to MongoDB.
+7. The update is broadcast to other clients in the room.
+8. The sender receives an acknowledgement.
+
+Persistence operations for a document are queued to avoid overlapping saves.
+
+## 11. Persistence and Restoration
+
+Yjs synchronization state is stored separately from the document's AST content.
+
+The persistence module provides two main operations:
+
+- `saveDocumentState`: Encodes the current Yjs document state and stores it in MongoDB.
+- `restoreDocumentState`: Retrieves the saved state and applies it to the Yjs document.
+
+During the document joining workflow, saved state is restored before the initial synchronization update is sent to the client.
+
+## 12. Document Export Pipeline
+
+The currently implemented export format is HTML.
+
+The export workflow is:
+
+1. The authenticated user requests an HTML export.
+2. The backend validates the document ID and ownership.
+3. The backend validates the AST structure.
+4. The AST-to-HTML utility converts supported blocks.
+5. Text and code content are HTML-escaped.
+6. The backend returns an HTML file attachment.
+
+The supported AST conversions are:
+
+| AST Node | HTML Output |
+|---|---|
+| Heading | `h1` to `h6` |
+| Paragraph | `p` |
+| Code | `pre` and `code` |
+
+PDF export is not part of the currently verified API implementation.
+
+## 13. Error Handling and Validation
+
+The backend validates:
+
+- Registration and login input.
+- Email format and password requirements.
+- Document titles and document content.
+- MongoDB document IDs.
+- AST structure.
+- JWT authentication.
+- Document ownership.
+- Socket.IO document membership and update payloads.
+- Supported HTML export format.
+
+The API uses HTTP status codes such as `400`, `401`, `404`, `409` and `500` to represent different error conditions.
+
+## 14. Testing and Verification
+
+The project includes automated tests using Node.js's built-in test runner.
+
+The SD39 testing report records:
+
+- Automated test execution.
+- Authentication and document API checks.
+- Invalid request and error handling checks.
+- Frontend build and lint verification.
+- Real-time collaboration testing with two browser sessions.
+- Persistence verification after reopening a document.
+
+Refer to `docs/testing-report.md` for the recorded testing details.
+
+## 15. Team Ownership
+
+The initial project responsibility allocation is:
 
 | Member | Responsibility |
 |---|---|
@@ -82,28 +375,32 @@ The goal is to prevent destructive overwrites and preserve each user's changes d
 | Snigdha | Database, AST and Transformation |
 | Nandani | Frontend and Editor UI |
 
-## 6. Architecture Decisions
+## 16. Implementation Status and Future Work
 
-- AST represents the structure of document content.
-- Yjs manages concurrent editing and synchronization.
-- Socket.io provides real-time communication between clients.
-- MongoDB stores document data and persistence information.
-- All modules must follow agreed shared technical contracts.
-- Shared structures and event formats must be reviewed before implementation.
-- Developers work on separate feature branches.
-- Changes are submitted through Pull Requests.
-- Team Lead reviews and approves integration changes.
+The following table separates verified implementation from areas that still require implementation or confirmation.
 
-## 7. Pending Shared Contracts
+| Area | Current Status |
+|---|---|
+| Authentication and JWT | Implemented |
+| Document CRUD APIs | Implemented |
+| AST validation | Implemented |
+| HTML export | Implemented |
+| Socket.IO authentication | Implemented |
+| Document room management | Implemented |
+| Yjs synchronization | Implemented |
+| MongoDB Yjs persistence | Implemented |
+| PDF export | Not implemented in verified API |
+| Cursor and user presence | Not verified as implemented |
+| Production deployment configuration | Requires further configuration and verification |
 
-| Contract | Area | Decision Needed |
-|---|---|---|
-| DC-01 | AST | Node structure, unique ID, node types and nesting rules |
-| DC-02 | Persistence | How Yjs updates and snapshots map to MongoDB |
-| DC-03 | REST API | Document API paths and request/response formats |
-| DC-04 | Realtime | Socket.io event names, payloads and room handling |
-| DC-05 | Presence | User identity, display name, color and cursor information |
-| DC-06 | Export | AST-to-HTML rules and PDF generation approach |
-| DC-07 | Security | Sanitization process and allowed HTML policy |
-| DC-08 | Git Workflow | Branch naming, PR review and merge strategy |
+## 17. Development Workflow
 
+- Developers work on feature branches.
+- Changes are submitted through GitHub Pull Requests.
+- Shared interfaces and document structures should be reviewed before integration.
+- The team lead reviews and approves integration changes.
+- Automated tests and relevant frontend checks should be run before merging.
+
+---
+
+**End of Architecture Documentation**
