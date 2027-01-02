@@ -1,0 +1,1 @@
+export type AuthUserInfo = { name?: string; email?: string };

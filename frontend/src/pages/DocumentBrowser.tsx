@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import type { DocsOutletContext } from "../data/documents";
+import { isApiEnabled } from "../services/apiClient";
 import "./DocumentBrowser.css";
 
 type Sort = "recent" | "name";
@@ -17,6 +18,8 @@ export default function DocumentBrowser() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -31,9 +34,20 @@ export default function DocumentBrowser() {
       });
   }, [documents, query, sort]);
 
-  const handleNew = () => {
-    const id = createDocument();
-    navigate(`/documents/${id}`);
+  const handleNew = async () => {
+    if (creating) return;
+    setCreating(true);
+    setError("");
+    try {
+      const id = await createDocument();
+      navigate(`/documents/${id}`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not create the document."
+      );
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
@@ -42,6 +56,10 @@ export default function DocumentBrowser() {
         <h1>Documents</h1>
         <p className="browser-sub">
           {documents.length} {documents.length === 1 ? "document" : "documents"}{" "}
+          ·{" "}
+          {isApiEnabled
+            ? "documents created"
+            : ""}
         </p>
       </div>
 
@@ -61,15 +79,34 @@ export default function DocumentBrowser() {
           <option value="recent">Recently edited</option>
           <option value="name">Name (A to Z)</option>
         </select>
-        <button type="button" className="new-btn" onClick={handleNew}>
-          + New document
+        <button
+          type="button"
+          className="new-btn"
+          onClick={handleNew}
+          disabled={creating}
+        >
+          {creating ? "Creating..." : "+ New document"}
         </button>
       </div>
 
+      {error && (
+        <div className="browser-error" role="alert">
+          {error}
+        </div>
+      )}
+
       {visible.length === 0 ? (
         <div className="empty">
-          <p>No documents found.</p>
-          <span>Try a different search, or create a new document.</span>
+          <p>
+            {documents.length === 0
+              ? "No documents yet."
+              : "No documents found."}
+          </p>
+          <span>
+            {documents.length === 0
+              ? "Create a new document to get started."
+              : "Try a different search, or create a new document."}
+          </span>
         </div>
       ) : (
         <div className="doc-grid">

@@ -40,3 +40,33 @@
     padding: 28px 20px;
   }
 }
+
+.title-input {
+  width: 100%;
+  margin: 14px 0 4px;
+  padding: 6px 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  outline: none;
+}
+
+.title-input:focus {
+  border-bottom-color: var(--border);
+}
+
+.save-saving {
+  color: #b45309;
+}
+
+.save-saved {
+  color: #15803d;
+}
+
+.save-error {
+  color: #b91c1c;
+}
